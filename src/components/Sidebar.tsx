@@ -362,13 +362,9 @@ export function Sidebar({
           <span className="text-sm text-secondary">
             {feeds.length} {feeds.length === 1 ? 'feed' : 'feeds'}
           </span>
-          {isBookmarksRoute
-            ? bookmarkCount > 0 && (
-              <span className="feed-count-subtle">{bookmarkCount}</span>
-            )
-            : totalUnread > 0 && (
-              <span className="feed-unread-count">{totalUnread}</span>
-            )}
+          {!isBookmarksRoute && totalUnread > 0 && (
+            <span className="feed-unread-count">{totalUnread}</span>
+          )}
         </div>
       </div>
 
