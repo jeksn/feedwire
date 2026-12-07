@@ -483,6 +483,19 @@ body {
   gap: var(--spacing-sm);
 }
 
+.article-progress {
+  margin-left: auto;
+  padding: 0 6px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--macos-accent);
+  background-color: color-mix(in srgb, var(--macos-accent) 12%, transparent);
+  border-radius: var(--radius-full);
+}
+
 .article-snippet {
   font-size: var(--font-size-xs);
   color: var(--macos-text-secondary);
@@ -2048,4 +2061,284 @@ body {
 .auto-refresh-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+/* ── Reading Mode ───────────────────────────────────────────────────────── */
+.reading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4vh 4vw;
+  animation: reading-overlay-in 180ms ease-out;
+}
+
+/* Keep the tint/blur on a sibling layer instead of the overlay itself.
+   A backdrop-filter ancestor makes WebKit repaint the scrolling article's
+   images, which shows up as flicker while scrolling. */
+.reading-backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(10px) saturate(0.85);
+  backdrop-filter: blur(10px) saturate(0.85);
+  pointer-events: none;
+}
+
+[data-theme="dark"] .reading-backdrop {
+  background-color: rgba(0, 0, 0, 0.62);
+}
+
+.reading-panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: min(92vw, 820px);
+  max-height: 90vh;
+  overflow: hidden;
+  background-color: var(--macos-bg-primary);
+  border: 1px solid color-mix(in srgb, var(--macos-border) 60%, transparent);
+  border-radius: var(--radius-2xl);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.28), 0 8px 24px rgba(0, 0, 0, 0.12);
+  outline: none;
+  animation: reading-panel-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-theme="dark"] .reading-panel {
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.7), 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+/* Thin scroll-progress bar sitting above the toolbar. */
+.reading-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background-color: var(--macos-accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 80ms linear;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.reading-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  flex-shrink: 0;
+  padding: 10px 12px 10px 20px;
+  border-bottom: 1px solid var(--macos-border-light);
+  background-color: var(--macos-bg-primary);
+}
+
+.reading-source {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-size-xs);
+  color: var(--macos-text-secondary);
+}
+
+.reading-source-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.reading-source-name {
+  font-weight: 600;
+  color: var(--macos-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reading-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.reading-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 44px 56px 72px;
+  outline: none;
+}
+
+.reading-article {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.reading-header {
+  margin-bottom: 28px;
+}
+
+.reading-title {
+  font-size: clamp(24px, 3.2vw, 32px);
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--macos-text-primary);
+}
+
+.reading-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 14px;
+  font-size: var(--font-size-xs);
+  color: var(--macos-text-secondary);
+}
+
+.reading-meta > span + span::before {
+  content: '·';
+  margin-right: 12px;
+  color: var(--macos-text-tertiary);
+}
+
+/* Larger, calmer body type while reusing the content-pane element rules. */
+.reading-body {
+  flex: none;
+  padding: 0;
+  overflow: visible;
+  font-size: 17px;
+  line-height: 1.75;
+  color: var(--macos-text-primary);
+}
+
+.reading-body p {
+  margin-bottom: 1.1em;
+}
+
+.reading-body h1,
+.reading-body h2,
+.reading-body h3 {
+  margin-top: 1.4em;
+  margin-bottom: 0.5em;
+}
+
+.reading-body h1:first-child,
+.reading-body h2:first-child,
+.reading-body h3:first-child {
+  margin-top: 0;
+}
+
+.reading-body img {
+  margin: 1.2em 0;
+  border-radius: var(--radius-lg);
+}
+
+.reading-body blockquote {
+  margin: 1.2em 0;
+  padding-left: 18px;
+  border-left: 3px solid var(--macos-border);
+  color: var(--macos-text-secondary);
+}
+
+.reading-body pre,
+.reading-body table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.reading-body pre {
+  margin-bottom: 1.2em;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background-color: var(--macos-bg-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.reading-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.reading-body pre code {
+  padding: 0;
+  background: none;
+}
+
+@keyframes reading-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes reading-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.reading-overlay.is-closing {
+  animation: reading-overlay-out 160ms ease-in forwards;
+}
+
+.reading-overlay.is-closing .reading-panel {
+  animation: reading-panel-out 160ms ease-in forwards;
+}
+
+@keyframes reading-overlay-out {
+  to { opacity: 0; }
+}
+
+@keyframes reading-panel-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+}
+
+@media (max-width: 720px) {
+  .reading-overlay {
+    padding: 0;
+  }
+
+  .reading-panel {
+    width: 100vw;
+    height: 100vh;
+    max-height: 100vh;
+    border: none;
+    border-radius: 0;
+  }
+
+  .reading-toolbar {
+    padding-left: 14px;
+  }
+
+  .reading-scroll {
+    padding: 28px 24px 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-overlay,
+  .reading-panel,
+  .reading-overlay.is-closing,
+  .reading-overlay.is-closing .reading-panel {
+    animation: none;
+  }
+
+  .reading-progress {
+    transition: none;
+  }
 }

@@ -334,6 +334,7 @@ mod tests {
             updated_at: now,
             is_read: read,
             is_bookmarked: false,
+            reading_progress: 0.0,
             guid: Some(id.into()),
         }
     }

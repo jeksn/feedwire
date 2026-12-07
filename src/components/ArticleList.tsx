@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshCw, CheckCheck, Trash2, Bookmark, BookmarkCheck, Link2, ExternalLink, Circle, CheckCircle2 } from 'lucide-react';
+import { RefreshCw, CheckCheck, Trash2, Bookmark, BookmarkCheck, BookOpen, Link2, ExternalLink, Circle, CheckCircle2 } from 'lucide-react';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type { Feed, Article } from '../types';
 import { FeedAvatar } from './FeedAvatar';
@@ -22,6 +22,7 @@ interface ArticleListProps {
   onMarkArticleRead?: (articleId: string, isRead: boolean) => void;
   onToggleBookmark?: (articleId: string) => void;
   onCopyUrl?: (url: string) => void;
+  onOpenReadingMode?: (article: Article) => void;
 }
 
 export function ArticleList({
@@ -38,7 +39,8 @@ export function ArticleList({
   onDeleteFeed,
   onMarkArticleRead,
   onToggleBookmark,
-  onCopyUrl
+  onCopyUrl,
+  onOpenReadingMode
 }: ArticleListProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const [contextMenu, setContextMenu] = useState<{ article: Article; x: number; y: number } | null>(null);
@@ -50,12 +52,14 @@ export function ArticleList({
     return map;
   }, [feeds]);
 
-  // Scroll the active article row into view whenever selection changes
+  // Scroll the active article row into view whenever the selection changes.
+  // Depend on the id (not the object) so progress/bookmark updates to the
+  // selected article don't re-run this and fight the list's scroll position.
   useEffect(() => {
     if (!selectedArticle || !listRef.current) return;
     const el = listRef.current.querySelector<HTMLElement>(`[data-article-id="${selectedArticle.id}"]`);
     el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [selectedArticle]);
+  }, [selectedArticle?.id]);
 
   // Close article context menu on outside click or scroll
   useEffect(() => {
@@ -106,6 +110,9 @@ export function ArticleList({
     if (plain.length <= maxLength) return plain;
     return plain.substring(0, maxLength).trim() + '...';
   };
+
+  const readingPercent = (progress: number | undefined) =>
+    Math.round(Math.min(1, Math.max(0, progress ?? 0)) * 100);
 
   return (
     <div className="article-list">
@@ -167,48 +174,59 @@ export function ArticleList({
             </div>
           </div>
         ) : (
-          articles.map(article => (
-            <div
-              key={article.id}
-              data-article-id={article.id}
-              className={`article-item ${selectedArticle?.id === article.id ? 'active' : ''} ${!article.is_read ? 'unread' : 'read'}`}
-              onClick={() => onArticleSelect(article)}
-              onContextMenu={e => handleContextMenu(e, article)}
-            >
-              <div className="article-header">
-                {showFeedAvatar && feedById[article.feed_id] && (
-                  <div className="article-avatar-wrap">
-                    <FeedAvatar feed={feedById[article.feed_id]} className="article-avatar" />
-                  </div>
-                )}
-                <div className="article-content">
-                  <div className="article-title">
-                    {article.title}
-                  </div>
-                  
-                  <div className="article-meta">
-                    <span className="text-xs">
-                      {formatDate(article.published_at)}
-                    </span>
-                    {feedById[article.feed_id]?.title && (
-                      <span className="text-xs">
-                        • {feedById[article.feed_id].title}
-                      </span>
-                    )}
-                  </div>
-                  
-                  {!showFeedAvatar && (article.description || article.content) && (
-                    <div className="article-snippet">
-                      {truncateText(
-                        article.description || article.content || '',
-                        120
-                      )}
+          articles.map(article => {
+            const progressPct = readingPercent(article.reading_progress);
+            return (
+              <div
+                key={article.id}
+                data-article-id={article.id}
+                className={`article-item ${selectedArticle?.id === article.id ? 'active' : ''} ${!article.is_read ? 'unread' : 'read'}`}
+                onClick={() => onArticleSelect(article)}
+                onContextMenu={e => handleContextMenu(e, article)}
+              >
+                <div className="article-header">
+                  {showFeedAvatar && feedById[article.feed_id] && (
+                    <div className="article-avatar-wrap">
+                      <FeedAvatar feed={feedById[article.feed_id]} className="article-avatar" />
                     </div>
                   )}
+                  <div className="article-content">
+                    <div className="article-title">
+                      {article.title}
+                    </div>
+
+                    <div className="article-meta">
+                      <span className="text-xs">
+                        {formatDate(article.published_at)}
+                      </span>
+                      {feedById[article.feed_id]?.title && (
+                        <span className="text-xs">
+                          • {feedById[article.feed_id].title}
+                        </span>
+                      )}
+                      {progressPct > 0 && (
+                        <span
+                          className="article-progress"
+                          title={`${progressPct}% read`}
+                        >
+                          {progressPct}%
+                        </span>
+                      )}
+                    </div>
+
+                    {!showFeedAvatar && (article.description || article.content) && (
+                      <div className="article-snippet">
+                        {truncateText(
+                          article.description || article.content || '',
+                          120
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
 
@@ -221,6 +239,7 @@ export function ArticleList({
           onMarkArticleRead={onMarkArticleRead}
           onToggleBookmark={onToggleBookmark}
           onCopyUrl={onCopyUrl}
+          onOpenReadingMode={onOpenReadingMode}
         />
       )}
     </div>
@@ -235,6 +254,7 @@ interface ArticleContextMenuProps {
   onMarkArticleRead?: (articleId: string, isRead: boolean) => void;
   onToggleBookmark?: (articleId: string) => void;
   onCopyUrl?: (url: string) => void;
+  onOpenReadingMode?: (article: Article) => void;
 }
 
 const ArticleContextMenu = ({
@@ -245,6 +265,7 @@ const ArticleContextMenu = ({
   onMarkArticleRead,
   onToggleBookmark,
   onCopyUrl,
+  onOpenReadingMode,
 }: ArticleContextMenuProps) => {
   const { ref, style } = useContextMenuPosition(x, y);
 
@@ -255,6 +276,16 @@ const ArticleContextMenu = ({
       style={{ position: 'fixed', ...style }}
       onMouseDown={e => e.stopPropagation()}
     >
+      {onOpenReadingMode && (
+        <button
+          className="context-menu-item"
+          onClick={() => { onOpenReadingMode(article); onClose(); }}
+        >
+          <BookOpen size={12} />
+          Reading mode
+        </button>
+      )}
+
       {onMarkArticleRead && (
         <button
           className="context-menu-item"

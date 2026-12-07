@@ -177,6 +177,26 @@ pub async fn toggle_bookmark(article_id: String, db: State<'_, DbState>) -> Resu
 }
 
 #[tauri::command]
+pub async fn set_reading_progress(
+    article_id: String,
+    progress: f64,
+    db: State<'_, DbState>,
+) -> Result<feedwire_core::models::Article, String> {
+    let db = db.lock().await;
+    let progress = if progress.is_finite() {
+        progress.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let update = ArticleUpdate {
+        reading_progress: Some(progress),
+        ..Default::default()
+    };
+    let article = db.update_article(&article_id, update).await.map_err(|e| e.to_string())?;
+    Ok(article)
+}
+
+#[tauri::command]
 pub async fn get_bookmarked_articles(feed_id: Option<String>, db: State<'_, DbState>) -> Result<Vec<feedwire_core::models::Article>, String> {
     let db = db.lock().await;
     let articles = db.get_bookmarked_articles(feed_id.as_deref()).await.map_err(|e| e.to_string())?;

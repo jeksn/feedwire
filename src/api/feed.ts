@@ -76,6 +76,11 @@ export const feedApi = {
     return await invoke('toggle_bookmark', { articleId });
   },
 
+  /** Persist reading progress (0–1) for an article. */
+  setReadingProgress: async (articleId: string, progress: number): Promise<Article> => {
+    return await invoke('set_reading_progress', { articleId, progress });
+  },
+
   getBookmarkedArticles: async (feedId?: string): Promise<Article[]> => {
     return await invoke('get_bookmarked_articles', { feedId });
   },

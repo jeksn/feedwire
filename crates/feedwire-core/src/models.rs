@@ -118,6 +118,8 @@ pub struct Article {
     pub updated_at: DateTime<Utc>,
     pub is_read: bool,
     pub is_bookmarked: bool,
+    /// How far through the article the reader has scrolled, 0.0–1.0.
+    pub reading_progress: f64,
     pub guid: Option<String>,
 }
 
@@ -166,4 +168,5 @@ pub struct ArticleUpdate {
     pub published_at: Option<DateTime<Utc>>,
     pub is_read: Option<bool>,
     pub is_bookmarked: Option<bool>,
+    pub reading_progress: Option<f64>,
 }

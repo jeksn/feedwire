@@ -32,6 +32,8 @@ export interface Article {
   updated_at: string;
   is_read: boolean;
   is_bookmarked: boolean;
+  /** How far through the article the reader has scrolled, 0–1. */
+  reading_progress: number;
   guid?: string;
 }
 

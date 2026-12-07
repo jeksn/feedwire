@@ -6,7 +6,7 @@ A lightweight, native macOS RSS/Atom feed reader built with Tauri v2, React, and
 
 - **Feed management** — Add RSS and Atom feeds by URL. YouTube channel URLs are automatically converted to their RSS feed. Import and export feeds via OPML.
 - **Sidebar** — Feeds sorted by unread-first, with secondary sort options (A→Z, Z→A, most/oldest recent post). Organise feeds into collapsible folders via right-click. Filter feeds by title with an inline search bar.
-- **Reading** — Articles open in a built-in content pane. Mark articles read individually or all at once. Bookmark articles for later.
+- **Reading** — Articles open in a built-in content pane, with an optional focused reading mode that dims the app and renders the article in a larger, distraction-free modal. Reading position is saved per article and shown as a percentage in the article list. Mark articles read individually or all at once. Bookmark articles for later.
 - **Refresh** — Refresh a single feed or all feeds at once. New articles are fetched and filtered automatically.
 - **Article filtering** — Define rules to silently drop articles matching a URL or title pattern. Built-in toggle to skip YouTube Shorts.
 - **Themes** — Light, dark, and system-follow modes.

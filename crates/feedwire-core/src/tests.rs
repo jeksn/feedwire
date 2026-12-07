@@ -197,6 +197,23 @@ async fn mark_article_read() {
 }
 
 #[tokio::test]
+async fn reading_progress_is_persisted() {
+    let db = test_db().await;
+    let feed = db.create_feed(new_feed("Feed", "https://example.com/rss")).await.unwrap();
+    let article = db.create_article(new_article(&feed.id, "Post", "guid-1")).await.unwrap();
+
+    assert_eq!(article.reading_progress, 0.0);
+
+    db.update_article(&article.id, crate::ArticleUpdate {
+        reading_progress: Some(0.42),
+        ..Default::default()
+    }).await.unwrap();
+
+    let fetched = db.get_article_by_id(&article.id).await.unwrap();
+    assert!((fetched.reading_progress - 0.42).abs() < 1e-9);
+}
+
+#[tokio::test]
 async fn bookmark_article() {
     let db = test_db().await;
     let feed = db.create_feed(new_feed("Feed", "https://example.com/rss")).await.unwrap();

@@ -3,6 +3,7 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { Sidebar } from "./components/Sidebar";
 import { ArticleList } from "./components/ArticleList";
 import { ContentPane } from "./components/ContentPane";
+import { ReadingMode } from "./components/ReadingMode";
 import { AddFeedDialog } from "./components/AddFeedDialog";
 import { ArchiveDialog } from "./components/ArchiveDialog";
 import { SettingsPane } from "./components/SettingsPane";
@@ -24,6 +25,7 @@ function App() {
   const [selectedView, setSelectedView] = useState<View>('unread');
   const [showAddFeedDialog, setShowAddFeedDialog] = useState(false);
   const [showArchiveDialog, setShowArchiveDialog] = useState(false);
+  const [isReadingMode, setIsReadingMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
   const [bookmarkCount, setBookmarkCount] = useState(0);
@@ -35,6 +37,7 @@ function App() {
   const selectedFeedRef = useRef<Feed | null>(null);
   const selectedArticleRef = useRef<Article | null>(null);
   const articlesRef = useRef<Article[]>([]);
+  const isReadingModeRef = useRef(false);
   // In the Bookmarks view, when the user removes a bookmark we don't
   // evict the article immediately (NetNewsWire-style deferred removal).
   // Instead we record its id here and only remove it from the list once
@@ -49,6 +52,13 @@ function App() {
   useEffect(() => { selectedFeedRef.current = selectedFeed; }, [selectedFeed]);
   useEffect(() => { selectedArticleRef.current = selectedArticle; }, [selectedArticle]);
   useEffect(() => { articlesRef.current = articles; }, [articles]);
+  useEffect(() => { isReadingModeRef.current = isReadingMode; }, [isReadingMode]);
+
+  // Close the reading modal if the selected article disappears (feed deleted,
+  // archived, or the user navigates to Settings).
+  useEffect(() => {
+    if (!selectedArticle) setIsReadingMode(false);
+  }, [selectedArticle]);
 
   // Signal the Rust backend that the React tree has mounted and the window
   // can be made visible. Runs after first paint, so the user never sees a
@@ -106,6 +116,18 @@ function App() {
         setSelectedFeed(null);
         setSelectedArticle(null);
         setSelectedView('settings');
+        setIsReadingMode(false);
+        return;
+      }
+
+      // r → Open reading mode for the selected article. While reading mode is
+      // open, ReadingMode owns the key so it can animate closed.
+      if (e.key === 'r' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (isReadingModeRef.current) return;
+        if (selectedArticleRef.current) {
+          e.preventDefault();
+          setIsReadingMode(true);
+        }
         return;
       }
 
@@ -119,8 +141,10 @@ function App() {
         return;
       }
 
-      // Arrow up / down → navigate articles
+      // Arrow up / down → navigate articles. Reading mode lets arrows scroll
+      // the article instead.
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (isReadingModeRef.current) return;
         const list = articlesRef.current;
         if (list.length === 0) return;
         e.preventDefault();
@@ -303,6 +327,13 @@ function App() {
     }
   };
 
+  const handleOpenReadingMode = (article: Article) => {
+    if (selectedArticleRef.current?.id !== article.id) {
+      handleArticleSelect(article);
+    }
+    setIsReadingMode(true);
+  };
+
   const handleMarkArticleRead = async (articleId: string, isRead: boolean) => {
     try {
       const updatedArticle = await feedApi.markArticleRead(articleId, isRead);
@@ -321,6 +352,26 @@ function App() {
       });
     } catch (error) {
       console.error("Failed to mark article:", error);
+    }
+  };
+
+  // Persist reading position. ReadingMode throttles these calls and flushes
+  // the final value when the modal closes.
+  const handleReadingProgressChange = async (articleId: string, progress: number) => {
+    try {
+      const updatedArticle = await feedApi.setReadingProgress(articleId, progress);
+      // Merge only the progress field so a slow response can't clobber a
+      // concurrent read/bookmark toggle with stale article data.
+      setArticles(prev => prev.map(a =>
+        a.id === articleId ? { ...a, reading_progress: updatedArticle.reading_progress } : a
+      ));
+      setSelectedArticle(prev =>
+        prev?.id === articleId
+          ? { ...prev, reading_progress: updatedArticle.reading_progress }
+          : prev
+      );
+    } catch (error) {
+      console.error("Failed to save reading progress:", error);
     }
   };
 
@@ -579,12 +630,14 @@ function App() {
             onMarkArticleRead={handleMarkArticleRead}
             onToggleBookmark={handleToggleBookmark}
             onCopyUrl={handleCopyUrl}
+            onOpenReadingMode={handleOpenReadingMode}
           />
 
           <ContentPane
             article={selectedArticle}
             feeds={feeds}
             onToggleBookmark={handleToggleBookmark}
+            onOpenReadingMode={() => setIsReadingMode(true)}
           />
         </>
       )}
@@ -600,6 +653,18 @@ function App() {
         <ArchiveDialog
           onClose={() => setShowArchiveDialog(false)}
           onRestored={loadFeeds}
+        />
+      )}
+
+      {isReadingMode && selectedArticle && (
+        <ReadingMode
+          article={selectedArticle}
+          feeds={feeds}
+          onClose={() => setIsReadingMode(false)}
+          onToggleBookmark={handleToggleBookmark}
+          onProgressChange={(progress) => {
+            if (selectedArticle) handleReadingProgressChange(selectedArticle.id, progress);
+          }}
         />
       )}
 

@@ -143,6 +143,7 @@ pub fn run() {
             db::commands::get_article,
             db::commands::mark_article_read,
             db::commands::toggle_bookmark,
+            db::commands::set_reading_progress,
             db::commands::get_bookmarked_articles,
             db::commands::get_bookmark_count,
             db::commands::get_bookmark_counts,

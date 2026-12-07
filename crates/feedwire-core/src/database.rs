@@ -89,6 +89,7 @@ impl Database {
                 updated_at TEXT NOT NULL,
                 is_read BOOLEAN NOT NULL DEFAULT 0,
                 is_bookmarked BOOLEAN NOT NULL DEFAULT 0,
+                reading_progress REAL NOT NULL DEFAULT 0,
                 guid TEXT,
                 FOREIGN KEY (feed_id) REFERENCES feeds (id) ON DELETE CASCADE,
                 UNIQUE(feed_id, guid)
@@ -180,6 +181,13 @@ impl Database {
         let _ = sqlx::query("ALTER TABLE feeds ADD COLUMN is_archived BOOLEAN NOT NULL DEFAULT 0")
             .execute(&self.pool)
             .await;
+
+        // Add reading_progress to articles if it doesn't exist yet (safe on existing DBs)
+        let _ = sqlx::query(
+            "ALTER TABLE articles ADD COLUMN reading_progress REAL NOT NULL DEFAULT 0"
+        )
+        .execute(&self.pool)
+        .await;
 
         sqlx::query("DELETE FROM articles WHERE feed_id IN (SELECT id FROM feeds WHERE is_active = 0)")
             .execute(&self.pool)
@@ -448,13 +456,14 @@ impl Database {
             updated_at: now,
             is_read: false,
             is_bookmarked: false,
+            reading_progress: 0.0,
             guid: article.guid,
         };
 
         sqlx::query(
             r#"
-            INSERT OR IGNORE INTO articles (id, feed_id, title, link, description, content, thumbnail_url, author, published_at, created_at, updated_at, is_read, is_bookmarked, guid)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT OR IGNORE INTO articles (id, feed_id, title, link, description, content, thumbnail_url, author, published_at, created_at, updated_at, is_read, is_bookmarked, reading_progress, guid)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             "#,
         )
         .bind(&article.id)
@@ -470,6 +479,7 @@ impl Database {
         .bind(&article.updated_at)
         .bind(article.is_read)
         .bind(article.is_bookmarked)
+        .bind(article.reading_progress)
         .bind(&article.guid)
         .execute(&self.pool)
         .await?;
@@ -533,6 +543,7 @@ impl Database {
         if let Some(v) = update.published_at { set_clauses.push("published_at = ?".into()); params.push(v.to_rfc3339()); }
         if let Some(v) = update.is_read      { set_clauses.push("is_read = ?".into());     params.push(if v { "1" } else { "0" }.into()); }
         if let Some(v) = update.is_bookmarked { set_clauses.push("is_bookmarked = ?".into()); params.push(if v { "1" } else { "0" }.into()); }
+        if let Some(v) = update.reading_progress { set_clauses.push("reading_progress = ?".into()); params.push(v.to_string()); }
 
         let query = format!("UPDATE articles SET {} WHERE id = ?", set_clauses.join(", "));
         params.push(id.to_string());  // last slot = WHERE id
