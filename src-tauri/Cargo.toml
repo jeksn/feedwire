@@ -1,6 +1,6 @@
 [package]
 name = "feedwire"
-version = "0.2.0"
+version = "0.3.0"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2021"
@@ -27,3 +27,6 @@ feedwire-core = { path = "../crates/feedwire-core" }
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2.11.0"
 tauri-plugin-process = "2.3.1"
+
+[profile.dev.package."*"]
+debug = false

@@ -1164,7 +1164,7 @@ dependencies = [
 
 [[package]]
 name = "feedwire"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "feedwire-core",
  "serde",
@@ -1180,7 +1180,7 @@ dependencies = [
 
 [[package]]
 name = "feedwire-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "feed-rs",
@@ -1197,7 +1197,7 @@ dependencies = [
 
 [[package]]
 name = "feedwire-tui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "crossterm",
