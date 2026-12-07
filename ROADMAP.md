@@ -22,10 +22,11 @@ in a large, comfortable reading column.
   measure, 17px body text, and generous line-height.
 - Enter/exit fade + scale animation, disabled under `prefers-reduced-motion`.
 - Focus is trapped inside the dialog and restored to the trigger on close.
-- Thin accent progress bar tracks scroll position through the article.
+- Thin accent progress bar tracks scroll position through the article in both
+  the regular content pane and reading mode.
 - Reading progress is persisted per article in SQLite (`articles.reading_progress`,
-  0–1), restored when reopening reading mode, and shown as a percentage in the
-  article list.
+  0–1), restored when reopening either view, and shown as a percentage in the
+  article list and each reading surface.
 
 ### Implementation
 

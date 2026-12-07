@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Bookmark, BookmarkCheck, ExternalLink, X } from 'lucide-react';
 import { ArticleBody } from './ArticleBody';
 import { FeedAvatar } from './FeedAvatar';
+import { useReadingProgress } from '../hooks/useReadingProgress';
 import { formatArticleDate } from '../lib/format';
 import { openExternalUrl } from '../lib/openUrl';
 import type { Article, Feed } from '../types';
@@ -12,18 +13,11 @@ interface ReadingModeProps {
   feeds: Feed[];
   onClose: () => void;
   onToggleBookmark: (articleId: string) => void;
-  /** Called with the latest 0–1 progress, throttled while scrolling. */
-  onProgressChange?: (progress: number) => void;
+  /** Called with the article id and latest 0–1 progress, throttled. */
+  onProgressChange?: (articleId: string, progress: number) => void;
 }
 
 const EXIT_ANIMATION_MS = 160;
-const PROGRESS_SAVE_DELAY_MS = 800;
-const PROGRESS_RESTORE_WINDOW_MS = 4000;
-
-function clampProgress(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  return Math.min(1, Math.max(0, value));
-}
 
 export function ReadingMode({
   article,
@@ -37,49 +31,29 @@ export function ReadingMode({
   const panelRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
-  const progressValueRef = useRef(clampProgress(article.reading_progress));
-  const lastReportedRef = useRef(clampProgress(article.reading_progress));
-  const saveTimerRef = useRef<number | null>(null);
-  const restoringRef = useRef(false);
+  const progressPercentRef = useRef<HTMLSpanElement>(null);
   const closingRef = useRef(false);
   const closeTimerRef = useRef<number | null>(null);
   const onCloseRef = useRef(onClose);
-  const onProgressChangeRef = useRef(onProgressChange);
+
+  const { handleScroll, flushProgress } = useReadingProgress({
+    articleId: article.id,
+    initialProgress: article.reading_progress,
+    scrollRef,
+    barRef: progressBarRef,
+    percentRef: progressPercentRef,
+    onProgressChange,
+  });
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
-
-  useEffect(() => {
-    onProgressChangeRef.current = onProgressChange;
-  }, [onProgressChange]);
 
   const feed = feeds.find(f => f.id === article.feed_id) ?? null;
   const feedName = feed?.title ?? null;
   const showAuthor =
     !!article.author &&
     article.author.trim().toLowerCase() !== (feedName ?? '').trim().toLowerCase();
-
-  const applyProgressBar = useCallback((value: number) => {
-    const bar = progressBarRef.current;
-    if (bar) bar.style.transform = `scaleX(${clampProgress(value)})`;
-  }, []);
-
-  const flushProgress = useCallback(() => {
-    if (saveTimerRef.current !== null) {
-      window.clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = null;
-    }
-
-    const report = onProgressChangeRef.current;
-    if (!report) return;
-
-    const value = progressValueRef.current;
-    if (Math.abs(value - lastReportedRef.current) < 0.005) return;
-
-    lastReportedRef.current = value;
-    report(value);
-  }, []);
 
   const requestClose = useCallback(() => {
     if (closingRef.current) return;
@@ -115,11 +89,6 @@ export function ReadingMode({
     return () => document.removeEventListener('keydown', handleKeyDown, true);
   }, [requestClose]);
 
-  // Flush the latest progress if the modal unmounts for any reason.
-  useEffect(() => {
-    return () => flushProgress();
-  }, [flushProgress]);
-
   // Move focus into the dialog and restore it when the modal unmounts.
   // Focus the scroll container so native arrow/PageDown scrolling works.
   useEffect(() => {
@@ -133,79 +102,6 @@ export function ReadingMode({
       previouslyFocused?.focus?.();
     };
   }, []);
-
-  // Restore the saved reading position once, then keep it anchored while
-  // images/fonts finish loading. Any real user interaction stops restoring.
-  useEffect(() => {
-    const scroll = scrollRef.current;
-    if (!scroll) return;
-
-    const value = clampProgress(article.reading_progress);
-    progressValueRef.current = value;
-    lastReportedRef.current = value;
-    restoringRef.current = true;
-
-    const restore = () => {
-      if (!restoringRef.current) return;
-      const max = scroll.scrollHeight - scroll.clientHeight;
-      if (max <= 0) return;
-      scroll.scrollTop = value * max;
-      applyProgressBar(value);
-    };
-
-    restore();
-
-    const raf = typeof requestAnimationFrame === 'function'
-      ? requestAnimationFrame(restore)
-      : null;
-
-    let observer: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined' && scroll.firstElementChild) {
-      observer = new ResizeObserver(restore);
-      observer.observe(scroll.firstElementChild);
-    }
-
-    const stopRestoring = () => {
-      restoringRef.current = false;
-    };
-
-    document.addEventListener('wheel', stopRestoring, { passive: true });
-    document.addEventListener('touchstart', stopRestoring, { passive: true });
-    document.addEventListener('pointerdown', stopRestoring);
-    document.addEventListener('keydown', stopRestoring);
-    const timeout = window.setTimeout(stopRestoring, PROGRESS_RESTORE_WINDOW_MS);
-
-    return () => {
-      if (raf !== null && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(raf);
-      }
-      observer?.disconnect();
-      document.removeEventListener('wheel', stopRestoring);
-      document.removeEventListener('touchstart', stopRestoring);
-      document.removeEventListener('pointerdown', stopRestoring);
-      document.removeEventListener('keydown', stopRestoring);
-      window.clearTimeout(timeout);
-    };
-  // Intentionally keyed by article id only: progress updates from saving must
-  // not re-trigger restoration and yank the reader back to an older position.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [article.id, applyProgressBar]);
-
-  const handleScroll = () => {
-    const el = scrollRef.current;
-    if (!el) return;
-
-    const max = el.scrollHeight - el.clientHeight;
-    const value = max > 0 ? clampProgress(el.scrollTop / max) : 0;
-    progressValueRef.current = value;
-    applyProgressBar(value);
-
-    if (!onProgressChangeRef.current || saveTimerRef.current !== null) return;
-    saveTimerRef.current = window.setTimeout(() => {
-      saveTimerRef.current = null;
-      flushProgress();
-    }, PROGRESS_SAVE_DELAY_MS);
-  };
 
   const handlePanelKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Tab') {
@@ -308,6 +204,8 @@ export function ReadingMode({
             {feed && <FeedAvatar feed={feed} className="reading-source-avatar" />}
             {feedName && <span className="reading-source-name">{feedName}</span>}
           </div>
+
+          <span ref={progressPercentRef} className="reading-percent" />
 
           <div className="reading-actions">
             <button

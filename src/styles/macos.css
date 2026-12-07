@@ -298,6 +298,7 @@ body {
 }
 
 .content-pane {
+  position: relative;
   flex: 1;
   background-color: var(--macos-bg-primary);
   border-top-left-radius: var(--radius-2xl);
@@ -310,6 +311,20 @@ body {
 
 [data-theme="dark"] .content-pane {
   box-shadow: -4px 0 16px rgba(0, 0, 0, 0.3);
+}
+
+.content-progress-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background-color: var(--macos-accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 80ms linear;
+  z-index: 2;
+  pointer-events: none;
 }
 
 /* Header Styles */
@@ -483,8 +498,10 @@ body {
   gap: var(--spacing-sm);
 }
 
-.article-progress {
-  margin-left: auto;
+.article-progress,
+.content-progress,
+.reading-percent {
+  align-items: center;
   padding: 0 6px;
   font-size: var(--font-size-xs);
   font-weight: 600;
@@ -494,6 +511,25 @@ body {
   color: var(--macos-accent);
   background-color: color-mix(in srgb, var(--macos-accent) 12%, transparent);
   border-radius: var(--radius-full);
+}
+
+.article-progress {
+  margin-left: auto;
+}
+
+.content-progress {
+  display: none;
+  margin-left: auto;
+}
+
+.reading-percent {
+  display: none;
+  margin-left: var(--spacing-xs);
+}
+
+.content-progress.is-visible,
+.reading-percent.is-visible {
+  display: inline-flex;
 }
 
 .article-snippet {
@@ -2338,7 +2374,8 @@ body {
     animation: none;
   }
 
-  .reading-progress {
+  .reading-progress,
+  .content-progress-bar {
     transition: none;
   }
 }

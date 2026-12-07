@@ -638,6 +638,7 @@ function App() {
             feeds={feeds}
             onToggleBookmark={handleToggleBookmark}
             onOpenReadingMode={() => setIsReadingMode(true)}
+            onProgressChange={handleReadingProgressChange}
           />
         </>
       )}
@@ -662,9 +663,7 @@ function App() {
           feeds={feeds}
           onClose={() => setIsReadingMode(false)}
           onToggleBookmark={handleToggleBookmark}
-          onProgressChange={(progress) => {
-            if (selectedArticle) handleReadingProgressChange(selectedArticle.id, progress);
-          }}
+          onProgressChange={handleReadingProgressChange}
         />
       )}
 

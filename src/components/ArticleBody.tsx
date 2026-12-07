@@ -8,6 +8,9 @@ interface ArticleBodyProps {
   feed: Feed | null;
   /** Extra classes appended after the base `content-body` class. */
   className?: string;
+  /** Optional ref to the body element (used as the scroll container). */
+  bodyRef?: React.Ref<HTMLDivElement>;
+  onScroll?: React.UIEventHandler<HTMLDivElement>;
 }
 
 /** Tiny YouTube logo SVG (lucide-react version doesn't include it). */
@@ -51,7 +54,7 @@ function youtubeThumbnailUrl(
  * Renders an article's body: YouTube preview card, HTML, or plain text.
  * Shared by the content pane and the focused reading mode.
  */
-export function ArticleBody({ article, feed, className }: ArticleBodyProps) {
+export function ArticleBody({ article, feed, className, bodyRef, onScroll }: ArticleBodyProps) {
   const [highResolutionThumbnailFailed, setHighResolutionThumbnailFailed] = useState(false);
 
   useEffect(() => {
@@ -87,8 +90,10 @@ export function ArticleBody({ article, feed, className }: ArticleBodyProps) {
 
   return (
     <div
+      ref={bodyRef}
       className={className ? `content-body ${className}` : 'content-body'}
       onClick={handleContentClick}
+      onScroll={onScroll}
     >
       {isYouTube ? (
         thumbnail && (

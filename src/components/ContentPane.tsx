@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Bookmark, BookmarkCheck, BookOpen, ExternalLink, Calendar, Rss } from 'lucide-react';
 import type { Article, Feed } from '../types';
 import { ArticleBody, YouTubeIcon } from './ArticleBody';
+import { useReadingProgress } from '../hooks/useReadingProgress';
 import { formatArticleDate } from '../lib/format';
 import { openExternalUrl } from '../lib/openUrl';
 
@@ -10,6 +11,7 @@ interface ContentPaneProps {
   feeds?: Feed[];
   onToggleBookmark: (articleId: string) => void;
   onOpenReadingMode?: () => void;
+  onProgressChange?: (articleId: string, progress: number) => void;
 }
 
 export function ContentPane({
@@ -17,8 +19,21 @@ export function ContentPane({
   feeds,
   onToggleBookmark,
   onOpenReadingMode,
+  onProgressChange,
 }: ContentPaneProps) {
   const [hoveredLink, setHoveredLink] = useState<string | null>(null);
+  const contentBodyRef = useRef<HTMLDivElement>(null);
+  const progressBarRef = useRef<HTMLDivElement>(null);
+  const progressPercentRef = useRef<HTMLSpanElement>(null);
+
+  const { handleScroll } = useReadingProgress({
+    articleId: article?.id ?? null,
+    initialProgress: article?.reading_progress ?? 0,
+    scrollRef: contentBodyRef,
+    barRef: progressBarRef,
+    percentRef: progressPercentRef,
+    onProgressChange,
+  });
 
   const feed = article ? (feeds?.find(f => f.id === article.feed_id) ?? null) : null;
   const feedName = feed?.title ?? null;
@@ -54,6 +69,8 @@ export function ContentPane({
         if (anchor) setHoveredLink(null);
       }}
     >
+      <div ref={progressBarRef} className="content-progress-bar" aria-hidden="true" />
+
       <div className="content-header">
         <div className="flex items-start justify-between gap-md">
           <h1 className="content-title">
@@ -119,10 +136,16 @@ export function ContentPane({
               <span>{article.author}</span>
             </div>
           )}
+          <span ref={progressPercentRef} className="content-progress" />
         </div>
       </div>
 
-      <ArticleBody article={article} feed={feed} />
+      <ArticleBody
+        article={article}
+        feed={feed}
+        bodyRef={contentBodyRef}
+        onScroll={handleScroll}
+      />
 
       {hoveredLink && (
         <div className="content-status-bar" aria-hidden="true">

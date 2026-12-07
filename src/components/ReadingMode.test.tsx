@@ -121,6 +121,9 @@ describe('ReadingMode', () => {
       />
     );
 
+    // Stop the restore guard so the simulated scroll counts as user input.
+    fireEvent.pointerDown(document);
+
     const scroll = screen
       .getByRole('dialog')
       .querySelector<HTMLElement>('.reading-scroll')!;
@@ -131,7 +134,7 @@ describe('ReadingMode', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' });
 
-    expect(onProgressChange).toHaveBeenCalledWith(0.5);
+    expect(onProgressChange).toHaveBeenCalledWith(article.id, 0.5);
   });
 
   it('closes when the backdrop is pressed but not when the panel is pressed', () => {
